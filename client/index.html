@@ -251,11 +251,25 @@
 </div>
 
 <script>
-  const API = "http://localhost:3002";
+  // Determine API base at runtime. If `client/api-endpoint.txt` exists
+  // and contains a URL, we use that. Otherwise default to localhost.
+  async function getAPI() {
+    try {
+      const res = await fetch('/api-endpoint.txt');
+      if (!res.ok) throw new Error('no endpoint file');
+      const txt = (await res.text()).trim();
+      if (txt) return txt;
+    } catch (e) {
+      // ignore and fallback
+    }
+    return 'http://localhost:3002';
+  }
+
   let maxStock = 100; // Will be inferred from first load
   let currentStock = 0;
 
   async function fetchStock() {
+    const API = await getAPI();
     try {
       const res = await fetch(`${API}/stock`);
       const data = await res.json();
@@ -304,6 +318,7 @@
     btn.textContent = "⏳ Processing...";
 
     try {
+      const API = await getAPI();
       const res = await fetch(`${API}/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -336,6 +351,7 @@
   }
 
   async function resetAndRefresh() {
+    const API = await getAPI();
     await fetch(`${API}/reset`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -353,8 +369,10 @@
   }
 
   // Poll stock every 2 seconds (real-time feel)
-  fetchStock();
-  setInterval(fetchStock, 2000);
+  (async () => {
+    await fetchStock();
+    setInterval(fetchStock, 2000);
+  })();
 </script>
 </body>
 </html>

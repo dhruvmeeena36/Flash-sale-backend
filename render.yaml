@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: flash-sale-backend
+    env: node
+    region: oregon
+    plan: free
+    root: server
+    buildCommand: npm install
+    startCommand: node index.js
+    envVars:
+      - key: REDIS_HOST
+        value: "${REDIS_HOST}"
+      - key: REDIS_PORT
+        value: "${REDIS_PORT}"
+      - key: REDIS_USERNAME
+        value: "${REDIS_USERNAME}"
+      - key: REDIS_PASSWORD
+        value: "${REDIS_PASSWORD}"
+      - key: MONGO_URI
+        value: "${MONGO_URI}"

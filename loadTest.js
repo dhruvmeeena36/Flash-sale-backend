@@ -12,7 +12,8 @@
 
 const http = require("http");
 
-const SERVER = "http://localhost:3002";
+// SERVER can be provided via env `SERVER` or as the first CLI arg: `node loadTest.js https://your-deploy.vercel.app`
+const SERVER = process.env.SERVER || process.argv[2] || "http://localhost:3002";
 const CONCURRENT_REQUESTS = 500; // Simulates 500 users clicking "Buy" at same moment
 const STOCK_TO_SET = 10;         // Only 10 items available
 
