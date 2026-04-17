@@ -1,1 +1,1 @@
-https://REPLACE_WITH_BACKEND_URL.onrender.com
+https://flash-sale-backend-i10t.onrender.com

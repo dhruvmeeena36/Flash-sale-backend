@@ -232,6 +232,11 @@
         ⚡ BUY NOW
       </button>
 
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button class="buy-btn" id="runTestBtn" style="background:#333; color:#fff; padding:10px; font-size:14px;" onclick="runServerTest()">Run 500-test (Server)</button>
+        <input id="testSecret" placeholder="TEST_SECRET" style="padding:10px; border-radius:8px; background:#222; color:#fff; border:1px solid #333; width:220px" />
+      </div>
+
       <div class="toast" id="toast"></div>
     </div>
   </div>
@@ -366,6 +371,37 @@
     document.getElementById("toast").className = "toast";
     maxStock = 10;
     fetchStock();
+  }
+
+  async function runServerTest() {
+    const API = await getAPI();
+    const secret = document.getElementById('testSecret').value.trim();
+    if (!secret) {
+      showToast('Enter TEST_SECRET', 'warning');
+      return;
+    }
+    const btn = document.getElementById('runTestBtn');
+    btn.disabled = true;
+    btn.textContent = 'Running...';
+    try {
+      const res = await fetch(`${API}/admin/run-test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ concurrent: 500, stock: 10, secret }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`Test done: ${data.result.successful} succeeded, ${data.result.soldOut} sold out`, 'success');
+      } else {
+        showToast(data.message || 'Test failed', 'error');
+      }
+    } catch (e) {
+      showToast('Cannot trigger test: '+(e.message||e), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Run 500-test (Server)';
+      setTimeout(fetchStock, 1000);
+    }
   }
 
   // Poll stock every 2 seconds (real-time feel)
