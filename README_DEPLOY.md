@@ -14,6 +14,13 @@ Deployment instructions
   - `REDIS_USERNAME` = default
   - `REDIS_PASSWORD` = <your-redis-password>
   - `MONGO_URI` = <your-mongo-uri>
+  - `PUBLIC_URL` = https://flash-sale-backend-ke64.onrender.com    # set to your Render service URL
+  - `TEST_SECRET` = <pick-a-strong-secret>                        # required to run server-side tests
+  - `REDIS_HOST` = redis-17348.c8.us-east-1-2.ec2.cloud.redislabs.com
+  - `REDIS_PORT` = 17348
+  - `REDIS_USERNAME` = default
+  - `REDIS_PASSWORD` = <your-redis-password>
+  - `MONGO_URI` = <your-mongo-uri>
 
 Notes:
 - Use a cloud Redis provider (Upstash or Redis Cloud). Local Redis won't work.

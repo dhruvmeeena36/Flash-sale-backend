@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server/index.js",
     "seed": "node server/seed.js",
-    "load-test": "node loadTest.js"
+    "load-test": "node loadTest.js",
+    "test-online": "node triggerTest.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

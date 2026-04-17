@@ -389,7 +389,25 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ concurrent: 500, stock: 10, secret }),
       });
-      const data = await res.json();
+      // Handle non-JSON responses (404 HTML pages) gracefully
+      const contentType = res.headers.get('content-type') || '';
+      let data = null;
+      if (contentType.includes('application/json')) {
+        try {
+          data = await res.json();
+        } catch (err) {
+          const text = await res.text().catch(() => null);
+          console.error('Failed parsing JSON:', err, 'body:', text);
+          showToast('Server returned invalid JSON', 'error');
+          return;
+        }
+      } else {
+        const text = await res.text().catch(() => null);
+        console.error('Non-JSON response from server:', res.status, text);
+        showToast('Server returned non-JSON response: ' + (text ? text.slice(0,200) : res.statusText), 'error');
+        return;
+      }
+
       if (res.ok) {
         showToast(`Test done: ${data.result.successful} succeeded, ${data.result.soldOut} sold out`, 'success');
       } else {

@@ -105,6 +105,61 @@ async function rateLimitCheck(userId) {
   return attempts <= 3; // Allow max 3 attempts per minute
 }
 
+// ─── Internal Load Test Helper ───────────────────────────────────
+const APP_PORT = process.env.PORT || 3002;
+// Use PUBLIC_URL when available (set this in Render to your public domain).
+// Fallback to localhost for local runs.
+const BASE_URL = process.env.PUBLIC_URL || `http://127.0.0.1:${APP_PORT}`;
+
+async function runInternalLoadTest({ concurrent = 500, stock = 10 } = {}) {
+  // reset sale first
+  try {
+    await fetch(`${BASE_URL}/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stock }),
+    });
+  } catch (e) {
+    console.error('Failed to reset before load test:', e && e.message ? e.message : e);
+  }
+
+  const start = Date.now();
+  const requests = Array.from({ length: concurrent }, (_, i) =>
+    fetch(`${BASE_URL}/buy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: `load_user_${i + 1}`, productId: 'IPHONE_15_PRO' }),
+    }).then(async (res) => ({ status: res.status, data: await res.json().catch(() => null) })).catch((err) => ({ status: 0, error: err.message }))
+  );
+
+  const results = await Promise.all(requests);
+  const elapsed = Date.now() - start;
+
+  const successful = results.filter((r) => r.status === 200);
+  const soldOut = results.filter((r) => r.status === 409);
+  const rateLimited = results.filter((r) => r.status === 429);
+  const errors = results.filter((r) => r.status >= 500 || r.status === 0);
+
+  // get remaining stock
+  let afterStock = null;
+  try {
+    const s = await fetch(`${BASE_URL}/stock`);
+    const sd = await s.json();
+    afterStock = sd.stock;
+  } catch (e) {}
+
+  return {
+    total: concurrent,
+    successful: successful.length,
+    soldOut: soldOut.length,
+    rateLimited: rateLimited.length,
+    errors: errors.length,
+    elapsed,
+    afterStock,
+    winners: successful.slice(0, 20).map((r) => r.data && r.data.userId),
+  };
+}
+
 // ─── Routes ─────────────────────────────────────────────────────
 
 // GET /stock → returns current stock (cached in Redis, super fast)
@@ -203,6 +258,27 @@ app.post("/reset", async (req, res) => {
   await redis.del(ORDERS_KEY);
   console.log(`🔄 Sale reset! Stock set to ${stock}`);
   res.json({ success: true, message: `Sale reset with ${stock} items` });
+});
+
+// ─── Admin: Run internal load test (protected by TEST_SECRET) ──────
+// POST /admin/run-test { concurrent, stock }
+app.post('/admin/run-test', async (req, res) => {
+  const secret = req.headers['x-test-secret'] || req.body?.secret;
+  if (!process.env.TEST_SECRET) {
+    return res.status(403).json({ success: false, message: 'TEST_SECRET not set on server' });
+  }
+  if (!secret || secret !== process.env.TEST_SECRET) {
+    return res.status(401).json({ success: false, message: 'Unauthorized' });
+  }
+
+  const { concurrent = 500, stock = 10 } = req.body || {};
+  try {
+    const result = await runInternalLoadTest({ concurrent: parseInt(concurrent, 10) || 500, stock: parseInt(stock, 10) || 10 });
+    return res.json({ success: true, result });
+  } catch (err) {
+    console.error('Load test failed:', err);
+    return res.status(500).json({ success: false, message: 'Load test failed', error: err && err.message });
+  }
 });
 
 // Health endpoint — reports Redis + Mongo status
